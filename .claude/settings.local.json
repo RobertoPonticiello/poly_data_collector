@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//tmp/**)",
+      "Bash(curl -s -m 30 \"https://gamma-api.polymarket.com/public-search?q=Iran%20ceasefire&limit_per_type=3\" -o search.json -w \"HTTP %{http_code}\\\\n\")",
+      "Bash(python3 -)",
+      "Bash(curl -s -m 30 \"https://gamma-api.polymarket.com/tags?limit=500\" -o tags.json -w \"HTTP %{http_code}\\\\n\")",
+      "WebFetch(domain:docs.polymarket.com)"
+    ]
+  }
+}

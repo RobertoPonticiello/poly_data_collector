@@ -1,0 +1,122 @@
+# =============================================================================
+# Polymarket read-only collector — configuration
+# Copy to config.yaml and edit. Seeded for geopolitics (US–Iran / Middle East).
+# =============================================================================
+
+db_path: data/polymarket.db
+log_level: INFO
+log_dir: logs
+user_agent: "polymkt-collector/0.1 (+read-only data collection)"
+request_timeout_seconds: 30
+
+# -----------------------------------------------------------------------------
+# What to track. Each topic resolves tag SLUGS at runtime (never hardcoded ids),
+# runs free-text searches, and can pin explicit event/market slugs.
+# -----------------------------------------------------------------------------
+topics:
+  - name: us-iran-middle-east
+    tags: ["iran"]                       # tag slugs/labels; resolved to ids at runtime
+    search:                              # /public-search seeds
+      - "Iran ceasefire"
+      - "Strait of Hormuz"
+      - "US Iran"
+      - "Israel Iran war"
+      - "Iran nuclear"
+    event_slugs: []                      # e.g. ["us-strikes-iran-by"]
+    market_slugs: []
+    news_keywords:                       # override GDELT keywords (else derived from search)
+      - "Iran ceasefire"
+      - "Strait of Hormuz"
+      - "US Iran"
+      - "Israel Iran"
+      - "Iran nuclear deal"
+    include_closed: true                 # discover resolved/historical markets too
+
+  - name: conflicts                      # broader war/ceasefire pool (feeds `shocks`)
+    tags: ["israel", "gaza", "russia", "middle-east", "war"]
+    search:
+      - "Israel strike"
+      - "Hezbollah ceasefire"
+      - "Russia Ukraine ceasefire"
+      - "Gaza ceasefire"
+    news_keywords:
+      - "Israel strike"
+      - "Hezbollah ceasefire"
+      - "Gaza ceasefire"
+      - "Russia Ukraine"
+    include_closed: true
+
+# -----------------------------------------------------------------------------
+discovery:
+  max_events_per_query: 80               # cap events pulled per tag/closed-state
+  search_limit_per_type: 50
+  related_tags: false
+
+ratelimit:
+  safety_fraction: 0.5                   # use <= 50% of each official per-endpoint budget
+  max_retries: 6
+  backoff_base: 0.5
+  backoff_max: 30
+
+backfill:
+  start_date: null                       # ISO date (e.g. "2025-05-01"); null = full history
+  price_fidelity_minutes: 1              # price-series granularity
+  price_window_max_points: 9000          # stay under the ~10k-point response cap
+  trades_page_limit: 500
+  trades_max_offset: 3000               # Data API hard cap (HTTP 400 past offset 3000)
+  use_batch_prices: true
+  batch_size: 20
+  bucket_seconds: [60, 300]
+  max_markets: 10                        # cap markets per backfill run (null = ALL)
+
+shocks:                                  # capture price dynamics around sudden news triggers
+  window_hours: 24                       # capture ±this many hours around each trigger
+  detect_fidelity_minutes: 60            # coarse pass to locate the trigger hour
+  fine_fidelity_minutes: 1               # fine pass within the window (per-minute)
+  detect_window_hours: 6                 # a "sudden" move spans <= this many hours
+  min_move: 0.30                         # min |Δprice| to count as a shock
+  max_events: 8                          # cap captured shocks per run
+  settle_tolerance: 0.05                 # |price - settled| within this counts as absorbed
+  max_candidates: 280                    # markets scanned (by volume) for shocks
+  capture_trades: true
+  # slug_keywords: [strike, missile, attack, ceasefire, invade, war, nuclear, hormuz, ...]
+
+features:
+  bucket_seconds: [60, 300]
+  baseline_window: 60                    # trailing buckets for rolling mean/std
+  ewma_halflife: 20
+  zscore_threshold: 3.0                  # high-volume threshold
+  price_change_threshold: 0.02           # |Δprice| considered "small" -> divergence
+
+websocket:
+  url: "wss://ws-subscriptions-clob.polymarket.com/ws/market"
+  max_assets_per_connection: 400
+  ping_interval_seconds: 10
+  reconnect_base_seconds: 1
+  reconnect_max_seconds: 60
+  book_snapshot_min_interval_seconds: 5  # throttle persisted order-book snapshots
+  custom_feature_enabled: true           # best_bid_ask, new_market, market_resolved
+
+news:
+  source: gdelt
+  enabled: true
+  min_interval_seconds: 5                # GDELT: 1 request / 5s per IP
+  max_records: 250
+  language: english
+  lookback_days_if_unknown: 90
+  max_lookback_days: 100                 # GDELT DOC 2.0 covers only a rolling ~3-month window
+  window_days: 30
+  max_markets_per_topic: 25
+  max_windows_per_topic: 24
+
+# Optional deep historical backfill past the Data API ~10k-trade cap (off by default).
+onchain:
+  enabled: false
+  provider: goldsky_clickhouse
+  endpoint: "https://crypto.clickhouse.com"
+
+schedule:                                # intervals (seconds) for the `run` orchestrator
+  discovery_interval_seconds: 3600
+  backfill_interval_seconds: 1800
+  news_interval_seconds: 3600
+  features_interval_seconds: 300
