@@ -1,0 +1,42 @@
+[Unit]
+Description=Continuous Chainlink BTC/USD recorder (Polymarket resolution feed)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=btcbot1
+Group=btcbot1
+WorkingDirectory=/home/btcbot1/chainlink-recorder
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/btcbot1/btcbot1-repo/.venv/bin/python chainlink_btcusd_recorder.py --out data --hours 0
+
+# Limiti di risorse — il recorder cede sempre al bot di trading (mmbot)
+MemoryMax=150M
+MemoryHigh=100M
+MemorySwapMax=0
+CPUWeight=40
+IOWeight=40
+
+Restart=always
+RestartSec=5s
+KillSignal=SIGTERM
+TimeoutStopSec=30
+
+# Hardening (come i btcbot)
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=false
+ReadWritePaths=/home/btcbot1/chainlink-recorder/data
+PrivateTmp=true
+ProtectControlGroups=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+RestrictNamespaces=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

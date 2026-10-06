@@ -1,10 +1,21 @@
-data/
-logs/
-.venv/
+# --- Python ---
 __pycache__/
 *.pyc
+.venv/
+.venv-local/
+*.egg-info/
+.pytest_cache/
+
+# --- Secrets & logs ---
 .env
+*.log
+nohup.out
+
+# --- geopolitics collector: regenerable runtime artifacts ---
+geopolitics/data/
+geopolitics/logs/
 *.db
 *.db-*
-.pytest_cache/
-*.egg-info/
+
+# NOTE: collected datasets under bitcoin/data/** ARE tracked on purpose
+# (this repo doubles as the personal data archive). Do not ignore them.
